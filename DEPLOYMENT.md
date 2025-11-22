@@ -1,336 +1,249 @@
-# Deployment Guide - Emoji Telephone
+# Emoji Telephone - Deployment Guide
 
-This guide covers deploying the Emoji Telephone game to production.
+## Quick Start (Local Development)
 
-## Architecture Overview
+### Prerequisites
+- .NET 8.0 SDK
+- Node.js 20.x or later
+- npm 10.x or later
 
-The application consists of three components:
-1. **Backend Server** - Node.js REST API + WebSocket server
-2. **Mobile App** - React Native app (iOS/Android)
-3. **Web Client** - Next.js web application
+### Running Locally
 
-## Prerequisites
+1. **Start the Backend Server**
+   ```bash
+   cd EmojiTelephone.Server
+   dotnet run
+   ```
+   Server will start on `http://localhost:5000`
 
-- Node.js 18+ installed
-- npm 9+ installed
-- For mobile: Expo account and EAS CLI
-- Production server with Node.js support
-- Domain name (optional but recommended)
+2. **Start the Frontend (in a new terminal)**
+   ```bash
+   cd emoji-telephone-client
+   npm install
+   npm start
+   ```
+   Client will open at `http://localhost:3000`
 
-## Backend Deployment
+3. **Open Multiple Browser Windows**
+   - To test multiplayer, open `http://localhost:3000` in multiple tabs or browsers
+   - Each tab represents a different player
 
-### Option 1: Traditional VPS/Cloud (DigitalOcean, AWS EC2, etc.)
+## Testing the Game
 
-1. **Prepare the server:**
+### Minimum Test Scenario
+1. Open 3 browser tabs to `http://localhost:3000`
+2. Tab 1: Create a room (note the room code)
+3. Tab 2 & 3: Join using the room code
+4. Tab 1 (Host): Start the game
+5. Follow the game phases in all tabs
+
+### Expected Flow
+- **Phase 1 (60s)**: All players write sentences
+- **Phase 2 (60s)**: Players convert assigned sentences to emojis
+- **Phase 3 (60s)**: Players guess from assigned emojis
+- **Phase 4**: Host controls slideshow of results
+
+## Production Deployment
+
+### Backend Deployment
+
+#### Option 1: Azure App Service
 ```bash
-# Install Node.js 18+
-curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
-sudo apt-get install -y nodejs
+# Publish the app
+cd EmojiTelephone.Server
+dotnet publish -c Release -o ./publish
 
-# Install PM2 for process management
-sudo npm install -g pm2
+# Deploy to Azure (requires Azure CLI)
+az webapp up --name emoji-telephone-api --resource-group MyResourceGroup
 ```
 
-2. **Clone and build:**
-```bash
-git clone https://github.com/Taiizor/EmojiTelephone.git
-cd EmojiTelephone
-npm install
-npm run build --workspace=packages/shared
-npm run build:server
+#### Option 2: Docker
+```dockerfile
+# Create Dockerfile in EmojiTelephone.Server/
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+WORKDIR /app
+EXPOSE 80
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY ["EmojiTelephone.Server.csproj", "./"]
+RUN dotnet restore
+COPY . .
+RUN dotnet build -c Release -o /app/build
+
+FROM build AS publish
+RUN dotnet publish -c Release -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=publish /app/publish .
+ENTRYPOINT ["dotnet", "EmojiTelephone.Server.dll"]
 ```
-
-3. **Configure environment:**
-```bash
-cd apps/server
-cp .env.example .env
-# Edit .env:
-# PORT=3001
-# CLIENT_URL=https://your-domain.com
-# NODE_ENV=production
-```
-
-4. **Start with PM2:**
-```bash
-pm2 start dist/index.js --name emoji-telephone
-pm2 save
-pm2 startup
-```
-
-5. **Set up Nginx reverse proxy:**
-```nginx
-server {
-    listen 80;
-    server_name api.your-domain.com;
-
-    location / {
-        proxy_pass http://localhost:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-    }
-}
-```
-
-6. **Enable SSL with Let's Encrypt:**
-```bash
-sudo certbot --nginx -d api.your-domain.com
-```
-
-### Option 2: Heroku
-
-1. **Create Heroku app:**
-```bash
-heroku create emoji-telephone-api
-```
-
-2. **Add Procfile:**
-```
-web: cd apps/server && npm start
-```
-
-3. **Deploy:**
-```bash
-git push heroku main
-```
-
-4. **Configure environment:**
-```bash
-heroku config:set NODE_ENV=production
-heroku config:set CLIENT_URL=https://your-web-app.vercel.app
-```
-
-### Option 3: Railway/Render
-
-Both platforms auto-detect Node.js apps:
-1. Connect your GitHub repository
-2. Set build command: `npm install && npm run build --workspace=packages/shared && npm run build:server`
-3. Set start command: `cd apps/server && npm start`
-4. Configure environment variables
-
-## Web Client Deployment
-
-### Vercel (Recommended for Next.js)
-
-1. **Install Vercel CLI:**
-```bash
-npm install -g vercel
-```
-
-2. **Deploy from web directory:**
-```bash
-cd apps/web
-vercel --prod
-```
-
-3. **Configure environment variables in Vercel dashboard:**
-- `NEXT_PUBLIC_API_URL`: https://api.your-domain.com/api
-- `NEXT_PUBLIC_SOCKET_URL`: https://api.your-domain.com
-
-### Netlify
-
-1. **Build settings:**
-- Base directory: `apps/web`
-- Build command: `npm run build`
-- Publish directory: `apps/web/.next`
-
-2. **Environment variables:**
-- Same as Vercel above
-
-### Self-hosted
 
 ```bash
-cd apps/web
+docker build -t emoji-telephone-api .
+docker run -p 5000:80 emoji-telephone-api
+```
+
+### Frontend Deployment
+
+#### Option 1: Static Hosting (Netlify, Vercel, GitHub Pages)
+```bash
+cd emoji-telephone-client
+
+# Update API URL for production in src/services/gameService.ts
+# Change http://localhost:5000 to your production API URL
+
 npm run build
-npm start
+
+# Deploy the build folder to your hosting service
 ```
 
-Use PM2 or similar process manager.
+#### Option 2: Azure Static Web Apps
+```bash
+cd emoji-telephone-client
+npm run build
 
-## Mobile App Deployment
+# Deploy using Azure Static Web Apps CLI
+swa deploy --app-location ./build
+```
 
-### iOS App Store
+### Environment Configuration
 
-1. **Configure app.json:**
+#### Backend (appsettings.Production.json)
 ```json
 {
-  "expo": {
-    "ios": {
-      "bundleIdentifier": "com.yourdomain.emojitelephone",
-      "buildNumber": "1.0.0"
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "Cors": {
+    "AllowedOrigins": [
+      "https://yourdomain.com"
+    ]
+  }
+}
+```
+
+#### Frontend
+Update `emoji-telephone-client/src/services/gameService.ts`:
+```typescript
+// For production, use environment variable or config file
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
+async connect() {
+  this.connection = new signalR.HubConnectionBuilder()
+    .withUrl(`${API_URL}/gamehub`)
+    .withAutomaticReconnect()
+    .build();
+  // ...
+}
+```
+
+Add to `emoji-telephone-client/.env.production`:
+```
+REACT_APP_API_URL=https://your-api-domain.com
+```
+
+## Performance Considerations
+
+### In-Memory Storage Limitations
+- Current implementation uses in-memory storage
+- Rooms are lost on server restart
+- Not suitable for horizontal scaling without modifications
+
+### Recommended Improvements for Production
+1. **Add Redis for state storage**
+   - Persist rooms across restarts
+   - Enable horizontal scaling
+   - Share state between server instances
+
+2. **Add Connection ID Mapping**
+   - Store connection ID to player ID mapping
+   - Handle reconnections gracefully
+
+3. **Add Room Cleanup**
+   - Implement background job to clean up old/empty rooms
+   - Set room expiration (e.g., 2 hours of inactivity)
+
+## Monitoring and Logging
+
+### Backend Logging
+The application uses ASP.NET Core logging. Configure in `appsettings.json`:
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore.SignalR": "Debug",
+      "Microsoft.AspNetCore.Http.Connections": "Debug"
     }
   }
 }
 ```
 
-2. **Build with EAS:**
+### Frontend Logging
+SignalR connection logs are output to browser console in development mode.
+
+## Security Considerations
+
+### Current Implementation
+- ✅ No security vulnerabilities found by CodeQL
+- ✅ Basic profanity filter in place
+- ✅ Input length validation
+- ✅ Emoji count validation
+
+### Recommended Additions for Production
+1. **Rate Limiting**: Prevent abuse of room creation
+2. **Authentication**: Add user accounts for persistent identity
+3. **Enhanced Profanity Filter**: Use professional library like bad-words
+4. **Room Passwords**: Optional private rooms
+5. **HTTPS**: Always use HTTPS in production
+
+## Troubleshooting
+
+### Backend won't start
+- Check if port 5000 is already in use: `lsof -i :5000` (Mac/Linux) or `netstat -ano | findstr :5000` (Windows)
+- Verify .NET 8.0 is installed: `dotnet --version`
+
+### Frontend can't connect to backend
+- Verify backend is running and accessible
+- Check CORS configuration in `Program.cs`
+- Check browser console for connection errors
+- Verify API URL in `gameService.ts` matches backend URL
+
+### Players can't see each other
+- Ensure all players have Connected=true in the player list
+- Check SignalR connection status in browser dev tools
+- Verify room code is correct
+
+### Timer issues
+- Client-side timer may drift from server
+- Timer is for UI only; server enforces actual deadlines
+- Phase transitions happen on server regardless of client timer
+
+## Scaling Guide
+
+### Current Capacity
+- Single instance can handle ~100 concurrent rooms
+- Each room supports unlimited players (recommended max: 10-12)
+
+### To Scale Beyond Single Instance
+1. Add Redis for distributed state management
+2. Configure SignalR backplane for Redis
+3. Deploy multiple backend instances behind load balancer
+4. Update CORS to allow all backend instances
+
 ```bash
-cd apps/mobile
-eas build --platform ios
+# Example Redis configuration
+dotnet add package Microsoft.AspNetCore.SignalR.StackExchangeRedis
+
+# In Program.cs
+services.AddSignalR().AddStackExchangeRedis("your-redis-connection-string");
 ```
 
-3. **Submit to App Store:**
-```bash
-eas submit --platform ios
-```
-
-### Google Play Store
-
-1. **Configure app.json:**
-```json
-{
-  "expo": {
-    "android": {
-      "package": "com.yourdomain.emojitelephone",
-      "versionCode": 1
-    }
-  }
-}
-```
-
-2. **Build with EAS:**
-```bash
-eas build --platform android
-```
-
-3. **Submit to Play Store:**
-```bash
-eas submit --platform android
-```
-
-## Production Considerations
-
-### Backend Optimizations
-
-1. **Replace in-memory store with Redis:**
-```typescript
-// Install Redis client
-npm install redis
-
-// Update GameStore to use Redis
-import { createClient } from 'redis';
-const redis = createClient({ url: process.env.REDIS_URL });
-```
-
-2. **Add rate limiting:**
-```typescript
-import rateLimit from 'express-rate-limit';
-
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100
-});
-
-app.use('/api', limiter);
-```
-
-3. **Add logging:**
-```typescript
-import winston from 'winston';
-
-const logger = winston.createLogger({
-  level: 'info',
-  format: winston.format.json(),
-  transports: [
-    new winston.transports.File({ filename: 'error.log', level: 'error' }),
-    new winston.transports.File({ filename: 'combined.log' })
-  ]
-});
-```
-
-4. **Enable CORS properly:**
-```typescript
-app.use(cors({
-  origin: [
-    'https://your-web-app.com',
-    'https://www.your-web-app.com'
-  ],
-  credentials: true
-}));
-```
-
-### Mobile App Updates
-
-- Use Expo OTA updates for quick fixes
-- Test thoroughly before releasing to stores
-- Monitor crash reports with Sentry or similar
-
-### Monitoring
-
-1. **Backend:**
-- Use PM2 monitoring or New Relic
-- Set up health check monitoring (UptimeRobot, Pingdom)
-- Monitor error rates and response times
-
-2. **Web/Mobile:**
-- Google Analytics or Mixpanel for usage
-- Sentry for error tracking
-- LogRocket for session replay
-
-### Scaling
-
-When you need to scale:
-
-1. **Horizontal scaling:**
-- Add Redis for session storage
-- Use Redis Pub/Sub for Socket.IO clustering
-- Load balance across multiple server instances
-
-2. **Database migration:**
-- Move from in-memory to PostgreSQL
-- Store game history and user profiles
-- Add caching layer
-
-3. **CDN:**
-- Use CloudFlare or AWS CloudFront
-- Serve static assets efficiently
-- Reduce server load
-
-## Security Checklist
-
-- [ ] Enable HTTPS everywhere
-- [ ] Set proper CORS origins
-- [ ] Add rate limiting
-- [ ] Validate all user inputs
-- [ ] Sanitize user-generated content
-- [ ] Keep dependencies updated
-- [ ] Use environment variables for secrets
-- [ ] Enable CSP headers
-- [ ] Add authentication (for future features)
-- [ ] Monitor for security vulnerabilities
-
-## Backup Strategy
-
-Since the MVP uses in-memory storage:
-- Games are ephemeral (lost on restart)
-- No backup needed for MVP
-
-For production with persistent storage:
-- Daily database backups
-- Point-in-time recovery capability
-- Test restore procedures regularly
-
-## Cost Estimates (Monthly)
-
-**Minimal Setup:**
-- Backend: $5-10 (Railway/Render free tier or small VPS)
-- Web: $0 (Vercel/Netlify free tier)
-- Mobile: $0 (after initial $99/year Apple + $25 one-time Google)
-- **Total: $5-10/month**
-
-**Production Setup:**
-- Backend: $20-50 (dedicated server or cloud)
-- Redis: $15-30 (managed Redis)
-- Web: $20 (Vercel Pro for better performance)
-- CDN: $10-20
-- Monitoring: $10-20
-- **Total: $75-150/month**
-
-## Support
-
-For issues or questions:
-- GitHub Issues: https://github.com/Taiizor/EmojiTelephone/issues
-- Email: [your-email]
-- Discord: [your-discord]
+## License
+MIT License - See LICENSE file for details

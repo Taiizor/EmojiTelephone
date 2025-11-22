@@ -1,0 +1,6 @@
+@EmojiTelephone.Server_HostAddress = http://localhost:5112
+
+GET {{EmojiTelephone.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

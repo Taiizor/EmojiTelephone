@@ -1,0 +1,140 @@
+.results {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.results-container {
+  background: white;
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  max-width: 800px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.results-title {
+  text-align: center;
+  font-size: 2.5rem;
+  color: #333;
+  margin-bottom: 15px;
+}
+
+.slide-counter {
+  text-align: center;
+  font-size: 1.1rem;
+  color: #666;
+  margin-bottom: 30px;
+  font-weight: 600;
+}
+
+.chain-display {
+  margin-bottom: 30px;
+}
+
+.chain-step {
+  background: #f8f9fa;
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 15px;
+}
+
+.origin-step {
+  background: linear-gradient(135deg, #fff5e6 0%, #ffe8cc 100%);
+  border: 2px solid #ffa726;
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.step-icon {
+  font-size: 1.5rem;
+}
+
+.step-label {
+  font-size: 0.95rem;
+  color: #666;
+  font-weight: 600;
+}
+
+.step-content {
+  font-size: 1.2rem;
+  line-height: 1.6;
+  padding: 15px;
+  border-radius: 10px;
+  background: white;
+}
+
+.text-content {
+  color: #333;
+}
+
+.emoji-content {
+  font-size: 2.5rem;
+  text-align: center;
+  padding: 25px 15px;
+}
+
+.chain-arrow {
+  text-align: center;
+  font-size: 2rem;
+  color: #667eea;
+  margin: 10px 0;
+}
+
+.navigation-buttons {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  margin-top: 30px;
+}
+
+.navigation-buttons .btn {
+  padding: 15px 30px;
+  font-size: 1.1rem;
+}
+
+.host-control-message {
+  text-align: center;
+  color: #666;
+  font-size: 1rem;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 10px;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .results-container {
+    padding: 25px 15px;
+  }
+
+  .results-title {
+    font-size: 2rem;
+  }
+
+  .step-content {
+    font-size: 1rem;
+  }
+
+  .emoji-content {
+    font-size: 2rem;
+  }
+
+  .navigation-buttons {
+    flex-direction: column;
+  }
+
+  .navigation-buttons .btn {
+    width: 100%;
+  }
+}
